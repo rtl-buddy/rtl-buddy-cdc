@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The clock network stops at an ICG latch's data pin; the memory
+  control cone expands each cell once.** `_clock_network_cells` walked
+  every input of a latch on the clock path, so the logic computing each
+  clock gate's enable, and the flops holding it, joined the clock
+  network: clock-as-data findings there (CDC-008) were hidden and
+  CDC-010 walked the fan-in of every cell in it. A latch is now walked
+  through its enable pin only; every input of any other cell is still
+  walked, so a divider's toggle path stays on the network.
+  `_memory_control_cone` re-expanded a cell for each of its output bits
+  the walk reached, quadratic in the cell's width. Together these kept
+  `lint` in the CDC-010 pass for over 75 minutes on a ~20k-register
+  flat top with many clock gates; the rule pass now takes about 6.5
+  minutes there.
+
 ## [0.8.1] — 2026-11-20
 
 ### Fixed

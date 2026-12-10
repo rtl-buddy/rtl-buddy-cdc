@@ -3771,14 +3771,34 @@ def _clock_network_cells(
                 continue
             cells.add(cell_name)
             cell = module.cells[cell_name]
-            for in_port, in_bits in cell.connections.items():
-                if in_port in _OUTPUT_PINS:
-                    continue
+            for _port, in_bits in _clock_walk_inputs(cell):
                 for b in in_bits:
                     if isinstance(b, int):
                         nxt.append(b)
         frontier = nxt
     return cells
+
+
+def _clock_walk_inputs(cell: Cell) -> list[tuple[str, Sequence[Bit]]]:
+    """The input pins :func:`_clock_network_cells` walks back through.
+
+    A latch on the clock network is an ICG's enable latch: only its
+    enable pin carries the clock, and its data pin leads into the logic
+    that computes the gate enable, which is data. Every input of any
+    other cell is walked, so a divider flop's toggle path stays on the
+    network.
+    """
+    if is_latch_cell(cell.type):
+        return [
+            (port, cell.connections[port])
+            for port in ("EN", "E")
+            if port in cell.connections
+        ]
+    return [
+        (port, bits)
+        for port, bits in cell.connections.items()
+        if port not in _OUTPUT_PINS
+    ]
 
 
 # Fallback clock-pin name allow-list for CDC-008's per-pin blackbox
@@ -8974,11 +8994,14 @@ def _memory_control_cone(
     The read pointer, the empty flag it is gated by and the synchroniser
     stages feeding that flag are all ``read_clock`` flops, so the walk
     reaches the synchroniser's first stage — the destination of the
-    pointer crossing. Bounded by the visited-bit set: linear in the
-    read-domain control logic, independent of the memory's size.
+    pointer crossing. Each cell is expanded once, whichever of its output
+    bits the walk reaches first, since every bit pushes the same inputs:
+    linear in the read-domain control logic, independent of the memory's
+    size and of the cells' widths.
     """
     cone: set[str] = set()
     seen: set[Bit] = set()
+    expanded: set[str] = set()
     stack: list[Bit] = list(start)
     while stack:
         bit = stack.pop()
@@ -8986,8 +9009,9 @@ def _memory_control_cone(
             continue
         seen.add(bit)
         drv = ctx.bit_drivers.get(bit)
-        if drv is None:
+        if drv is None or drv[0] in expanded:
             continue
+        expanded.add(drv[0])
         cell = module.cells[drv[0]]
         follow: frozenset[str] | None = None
         if is_ff_cell(cell.type):
