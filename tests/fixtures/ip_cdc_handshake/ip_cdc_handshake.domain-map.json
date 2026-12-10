@@ -2,7 +2,7 @@
   "schema_version": "1.3",
   "generator": {
     "name": "rtl-buddy-cdc",
-    "version": "0.8.1"
+    "version": "0.8.2"
   },
   "design": {
     "top": "ip_cdc_handshake",
