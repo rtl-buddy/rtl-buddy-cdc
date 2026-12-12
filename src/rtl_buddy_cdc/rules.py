@@ -2882,22 +2882,22 @@ def _is_gray_encoded_source(
     :func:`_is_gray_xor_pair`). That signature is essentially unique to
     gray encoding and is what async-FIFO pointers produce.
     """
-    seen: set[Bit] = set()
+    expanded: set[str] = set()
     frontier: list[tuple[Bit, int]] = [(b, 0) for b in src_flop.d if isinstance(b, int)]
     while frontier:
         nxt: list[tuple[Bit, int]] = []
         for bit, depth in frontier:
-            if bit in seen or depth > max_back_hops:
+            if depth > max_back_hops:
                 continue
-            seen.add(bit)
             drv = drivers.get(bit)
             if drv is None:
                 continue
             cell_name, port_name, _idx = drv
-            if port_name == "Q":
+            if port_name == "Q" or cell_name in expanded:
                 # Reached a flop — that's another register's output.
                 # Don't traverse into a different domain's logic.
                 continue
+            expanded.add(cell_name)
             cell = module.cells[cell_name]
             if cell.type == "$xor":
                 a_bits = cell.connections.get("A", ())
@@ -2908,6 +2908,8 @@ def _is_gray_encoded_source(
                     b_bits, a_bits
                 ):
                     return True
+            if depth == max_back_hops:
+                continue
             for in_port, in_bits in cell.connections.items():
                 if in_port in _OUTPUT_PINS:
                     continue

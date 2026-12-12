@@ -141,3 +141,20 @@ def test_binary_bus_into_the_same_sync_still_fires() -> None:
         if spec.are_async(c.src_clock, c.dst_clock)
     ]
     assert [v.rule_id for v in run_all(module, crossings, spec)] == ["CDC-004"]
+
+
+def test_non_gray_gate_is_checked_once(monkeypatch) -> None:
+    from rtl_buddy_cdc import rules
+
+    module, src = _gray_source(B, SHR2)
+    calls = 0
+    original = rules._is_gray_xor_pair
+
+    def counted(a, b):
+        nonlocal calls
+        calls += 1
+        return original(a, b)
+
+    monkeypatch.setattr(rules, "_is_gray_xor_pair", counted)
+    assert not _is_gray_encoded_source(module, src, _bit_drivers(module))
+    assert calls == 2  # Both operand orders of the single XOR gate.
