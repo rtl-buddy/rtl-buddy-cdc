@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Gray encoder detection inspects each gate once per source register. A
+  wide gate previously enqueued its inputs for each output bit (#422).
+
 ## [0.8.2] — 2026-12-10
 
 ### Fixed
