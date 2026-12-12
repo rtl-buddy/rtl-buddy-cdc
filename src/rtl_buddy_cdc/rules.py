@@ -1219,6 +1219,7 @@ def _forward_reachable_flops(
     """
     reached: set[str] = set()
     seen: set[Bit] = set()
+    expanded: set[str] = set()
     frontier: list[tuple[Bit, int]] = [(b, 0) for b in start_bits if isinstance(b, int)]
     while frontier:
         nxt: list[tuple[Bit, int]] = []
@@ -1234,9 +1235,10 @@ def _forward_reachable_flops(
                     if port_name == "D":
                         reached.add(cell_name)
                     continue
-                if depth >= max_depth:
+                if depth >= max_depth or cell_name in expanded:
                     continue
-                # Combinational cell — enqueue every output bit.
+                # BFS reaches this cell at its shallowest depth first.
+                expanded.add(cell_name)
                 for out_port in _OUTPUT_PINS:
                     for b in cell.connections.get(out_port, ()):
                         if isinstance(b, int):
