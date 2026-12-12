@@ -20,7 +20,7 @@ import time
 
 from rtl_buddy_cdc.domain import find_crossings
 from rtl_buddy_cdc.netlist import Cell, Module, Port
-from rtl_buddy_cdc.rules import run_all
+from rtl_buddy_cdc.rules import _forward_reachable_flops, run_all
 from rtl_buddy_cdc.sdc import parse as parse_sdc
 
 
@@ -253,3 +253,27 @@ def test_cdc_012_feedback_walk_computes_each_fanin_once(monkeypatch) -> None:
     assert computed["p"] == 1
     assert computed["q"] == 1
     assert max(computed.values()) == 1
+
+
+def test_forward_flop_walk_expands_wide_gate_once() -> None:
+    class CountOutputReads(dict):
+        reads = 0
+
+        def get(self, key, default=None):
+            if key == "Y":
+                self.reads += 1
+            return super().get(key, default)
+
+    inputs = tuple(range(100, 164))
+    outputs = tuple(range(200, 264))
+    pins = CountOutputReads(A=inputs, Y=outputs)
+    gate = Cell("gate", "$not", pins)
+    sink = Cell(
+        "sink", "$dff", {"D": outputs, "CLK": (2,), "Q": tuple(range(300, 364))}
+    )
+    module = Module("wide", {}, {"gate": gate, "sink": sink}, {})
+    consumers = {bit: (("gate", "A", i),) for i, bit in enumerate(inputs)}
+    consumers.update({bit: (("sink", "D", i),) for i, bit in enumerate(outputs)})
+
+    assert _forward_reachable_flops(module, inputs, consumers) == {"sink"}
+    assert pins.reads == 1

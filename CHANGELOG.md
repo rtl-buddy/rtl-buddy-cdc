@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The capture-flop search used for asynchronous memory reads expands each
+  combinational cell once. A wide cell reached on every input previously
+  queued its entire output vector for each input bit (#420).
+
 ## [0.8.2] — 2026-12-10
 
 ### Fixed
